@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Gout Food Tracker</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+  :root {
+    --green: #22c55e; --green-light: #dcfce7;
+    --orange: #f97316; --orange-light: #ffedd5;
+    --red: #ef4444; --red-light: #fee2e2;
+    --bg: #f8fafc; --text: #1e293b;
+    --muted: #64748b; --border: #e2e8f0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Nunito', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 2rem; }
+  header { background: linear-gradient(135deg, #1e3a5f 0%, #0f4c81 100%); color: white; padding: 1.25rem 1.5rem 1rem; text-align: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 12px rgba(0,0,0,0.2); }
+  header h1 { font-size: 1.3rem; font-weight: 900; letter-spacing: -0.5px; }
+  header p { font-size: 0.78rem; opacity: 0.8; margin-top: 0.15rem; }
+  .status-bar { margin: 1rem 1rem 0; border-radius: 16px; padding: 1rem 1.25rem; display: flex; align-items: center; gap: 1rem; transition: background 0.4s, border 0.4s; border: 2px solid transparent; }
+  .status-bar.green { background: var(--green-light); border-color: var(--green); }
+  .status-bar.orange { background: var(--orange-light); border-color: var(--orange); }
+  .status-bar.red { background: var(--red-light); border-color: var(--red); }
+  .status-icon { font-size: 2.5rem; line-height: 1; }
+  .status-text h2 { font-size: 1.1rem; font-weight: 800; }
+  .status-text p { font-size: 0.8rem; color: var(--muted); margin-top: 0.1rem; }
+  .purine-total { margin-left: auto; text-align: right; }
+  .purine-total .num { font-size: 1.8rem; font-weight: 900; line-height: 1; }
+  .purine-total .label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .progress-wrap { margin: 0.75rem 1rem 0; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 999px; transition: width 0.5s ease, background 0.4s; max-width: 100%; }
+  .progress-fill.green { background: var(--green); }
+  .progress-fill.orange { background: var(--orange); }
+  .progress-fill.red { background: var(--red); }
+  .progress-labels { display: flex; justify-content: space-between; margin: 0.3rem 1rem 0; font-size: 0.65rem; color: var(--muted); }
+  .days-scroll { display: flex; gap: 0.5rem; padding: 1rem 1rem 0; overflow-x: auto; scrollbar-width: none; }
+  .days-scroll::-webkit-scrollbar { display: none; }
+  .day-pill { flex-shrink: 0; padding: 0.4rem 0.85rem; border-radius: 999px; border: 2px solid var(--border); background: white; font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: all 0.2s; color: var(--muted); position: relative; }
+  .day-pill.active { background: #0f4c81; border-color: #0f4c81; color: white; }
+  .day-pill .dot { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid white; }
+  .day-pill .dot.green { background: var(--green); }
+  .day-pill .dot.orange { background: var(--orange); }
+  .day-pill .dot.red { background: var(--red); }
+  .section-title { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 1.2rem 1rem 0.6rem; }
+  .food-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; padding: 0 1rem; }
+  .food-btn { background: white; border: 2px solid var(--border); border-radius: 14px; padding: 0.75rem 0.4rem 0.6rem; cursor: pointer; transition: all 0.15s; text-align: center; position: relative; -webkit-tap-highlight-color: transparent; }
+  .food-btn:active { transform: scale(0.93); }
+  .food-btn .emoji { font-size: 2rem; line-height: 1; display: block; }
+  .food-btn .name { font-size: 0.57rem; font-weight: 700; color: var(--muted); margin-top: 0.3rem; line-height: 1.2; }
+  .food-btn .purine-tag { font-size: 0.55rem; font-weight: 800; border-radius: 4px; padding: 0.05rem 0.25rem; margin-top: 0.2rem; display: inline-block; }
+  .food-btn .purine-tag.low { background: #dcfce7; color: #166534; }
+  .food-btn .purine-tag.med { background: #ffedd5; color: #9a3412; }
+  .food-btn .purine-tag.high { background: #fee2e2; color: #991b1b; }
+  .food-btn .count-badge { position: absolute; top: -6px; right: -6px; background: #0f4c81; color: white; border-radius: 999px; font-size: 0.65rem; font-weight: 900; min-width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bg); opacity: 0; transform: scale(0.5); transition: all 0.2s; }
+  .food-btn .count-badge.show { opacity: 1; transform: scale(1); }
+  .log-section { margin: 0 1rem; }
+  .log-item { display: flex; align-items: center; gap: 0.75rem; background: white; border: 1px solid var(--border); border-radius: 12px; padding: 0.6rem 0.8rem; margin-bottom: 0.4rem; animation: slideIn 0.2s ease; }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  .log-item .log-emoji { font-size: 1.5rem; }
+  .log-item .log-name { font-size: 0.85rem; font-weight: 700; flex: 1; }
+  .log-item .log-pur { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+  .log-item .log-remove { background: none; border: none; color: #cbd5e1; font-size: 1.1rem; cursor: pointer; padding: 0.2rem; line-height: 1; transition: color 0.15s; }
+  .log-item .log-remove:hover { color: var(--red); }
+  .empty-log { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 1rem 0; font-weight: 600; }
+  .reset-btn { display: block; margin: 1.2rem auto 0; background: none; border: 2px solid var(--border); border-radius: 999px; padding: 0.45rem 1.5rem; color: var(--muted); font-family: 'Nunito', sans-serif; font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+  .reset-btn:hover { border-color: var(--red); color: var(--red); }
+  .legend { display: flex; justify-content: center; gap: 1rem; margin: 1rem 1rem 0; font-size: 0.7rem; color: var(--muted); font-weight: 700; flex-wrap: wrap; }
+  .legend span { display: flex; align-items: center; gap: 0.3rem; }
+  .legend .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🫐 Gout Food Tracker</h1>
+  <p>Tap what you've eaten today</p>
+</header>
+
+<div class="status-bar green" id="statusBar">
+  <div class="status-icon" id="statusIcon">😊</div>
+  <div class="status-text">
+    <h2 id="statusTitle">All Clear!</h2>
+    <p id="statusMsg">Purine intake is low this week.</p>
+  </div>
+  <div class="purine-total">
+    <div class="num" id="totalNum">0</div>
+    <div class="label">mg purines<br>this week</div>
+  </div>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress-fill green" id="progressFill" style="width:0%"></div>
+</div>
+<div class="progress-labels">
+  <span>0</span><span>🟢 &lt;700</span><span>🟠 &lt;1000</span><span>🔴 1000+</span>
+</div>
+
+<div class="days-scroll" id="dayPills"></div>
+
+<div class="section-title" id="logTitle">Today's Log</div>
+<div class="log-section" id="logList"></div>
+
+<div class="section-title">⚠️ High Purine — Avoid or Limit</div>
+<div class="food-grid" id="highGrid"></div>
+
+<div class="section-title">⚡ Moderate Purine — Small Amounts Only</div>
+<div class="food-grid" id="medGrid"></div>
+
+<div class="section-title">✅ Low Purine — Safe &amp; Beneficial Foods</div>
+<div class="food-grid" id="lowGrid"></div>
+
+<button class="reset-btn" onclick="resetDay()">🗑 Clear Today</button>
+
+<div class="legend">
+  <span><span class="dot" style="background:var(--green)"></span> &lt;700mg/week = Safe</span>
+  <span><span class="dot" style="background:var(--orange)"></span> 700–999mg = Caution</span>
+  <span><span class="dot" style="background:var(--red)"></span> 1000mg+ = High Risk</span>
+</div>
+
+<script>
+const FOODS = [
+
+  // ══════════════════════════════════════════════
+  // HIGH PURINE — 32 items
+  // Removed: crab roe, stout/guinness (merged into beer), dried sotong, belacan
+  // Added: herring, wolf herring, ikan parang, yellowtail
+  // ══════════════════════════════════════════════
+
+  // Organs
+  { id: 'chicken_liver',    emoji: '🫀', name: 'Chicken Liver',           purines: 312, risk: 'high' },
+  { id: 'pork_liver',       emoji: '🫀', name: 'Pork Liver',              purines: 290, risk: 'high' },
+  { id: 'pork_kidney',      emoji: '🫘', name: 'Pork Kidney',             purines: 270, risk: 'high' },
+  { id: 'pig_brain',        emoji: '🧠', name: 'Pig Brain',               purines: 260, risk: 'high' },
+  { id: 'pig_intestine',    emoji: '🌀', name: 'Pig Intestine',           purines: 250, risk: 'high' },
+  { id: 'chicken_gizzard',  emoji: '🫁', name: 'Chicken Gizzard',         purines: 245, risk: 'high' },
+  // Dried / concentrated seafood
+  { id: 'ikan_bilis',       emoji: '🐟', name: 'Ikan Bilis',              purines: 240, risk: 'high' },
+  { id: 'dried_prawns',     emoji: '🦐', name: 'Dried Prawns (Hae Bee)',  purines: 230, risk: 'high' },
+  { id: 'fish_roe',         emoji: '🟠', name: 'Fish Roe',                purines: 190, risk: 'high' },
+  { id: 'prawn_head',       emoji: '🦞', name: 'Prawn Head / Stock',      purines: 195, risk: 'high' },
+  // Canned / oily fish
+  { id: 'canned_sardine',   emoji: '🥫', name: 'Canned Sardines',         purines: 200, risk: 'high' },
+  { id: 'canned_tuna',      emoji: '🐟', name: 'Canned Tuna',             purines: 160, risk: 'high' },
+  { id: 'mackerel',         emoji: '🐡', name: 'Mackerel (Ikan Kembung)', purines: 175, risk: 'high' },
+  { id: 'herring',          emoji: '🐟', name: 'Herring / Saba',          purines: 170, risk: 'high' },
+  { id: 'ikan_parang',      emoji: '🐠', name: 'Ikan Parang (Wolf Herring)', purines: 185, risk: 'high' },
+  { id: 'whitebait',        emoji: '🐠', name: 'Whitebait / Ikan Selar',  purines: 155, risk: 'high' },
+  { id: 'yellowtail',       emoji: '🐟', name: 'Yellowtail (Hamachi)',     purines: 165, risk: 'high' },
+  // Shellfish
+  { id: 'cockles',          emoji: '🐚', name: 'Cockles (Hum)',           purines: 160, risk: 'high' },
+  { id: 'clams',            emoji: '🐚', name: 'Clams (La La)',           purines: 160, risk: 'high' },
+  { id: 'mussels',          emoji: '🦪', name: 'Mussels',                 purines: 145, risk: 'high' },
+  { id: 'oyster',           emoji: '🦪', name: 'Oyster',                  purines: 150, risk: 'high' },
+  { id: 'scallop',          emoji: '🐚', name: 'Scallop',                 purines: 150, risk: 'high' },
+  { id: 'cuttlefish',       emoji: '🦑', name: 'Fresh Sotong',            purines: 145, risk: 'high' },
+  // Other high-risk
+  { id: 'fish_paste',       emoji: '🟡', name: 'Fish Paste (Ngoh Hiang)', purines: 155, risk: 'high' },
+  { id: 'pig_skin',         emoji: '🐷', name: 'Pig Skin / Trotter',      purines: 150, risk: 'high' },
+  { id: 'dried_shitake',    emoji: '🍄', name: 'Dried Shiitake',          purines: 130, risk: 'high' },
+  { id: 'venison',          emoji: '🦌', name: 'Venison',                 purines: 138, risk: 'high' },
+  // Alcohol
+  { id: 'beer',             emoji: '🍺', name: 'Beer / Stout',            purines: 190, risk: 'high' },
+  { id: 'wine_spirits',     emoji: '🍷', name: 'Wine / Spirits',          purines: 140, risk: 'high' },
+  // Condiments (full portion)
+  { id: 'cincalok',         emoji: '🫙', name: 'Cincalok (Fermented Shrimp)', purines: 200, risk: 'high' },
+  { id: 'XO_sauce',         emoji: '🫙', name: 'XO Sauce',                purines: 160, risk: 'high' },
+  { id: 'shrimp_paste_dish',emoji: '🍲', name: 'Har Cheong (Shrimp Paste Dish)', purines: 150, risk: 'high' },
+
+  // ══════════════════════════════════════════════
+  // MODERATE PURINE — 32 items
+  // Lean pork, pork belly, pork ribs grouped together; added more variety
+  // ══════════════════════════════════════════════
+
+  // Poultry
+  { id: 'chicken',          emoji: '🍗', name: 'Chicken',                 purines: 80,  risk: 'med' },
+  { id: 'chicken_wing',     emoji: '🍖', name: 'Chicken Wing',            purines: 75,  risk: 'med' },
+  { id: 'duck',             emoji: '🦆', name: 'Duck',                    purines: 100, risk: 'med' },
+  // Beef & mutton
+  { id: 'beef',             emoji: '🥩', name: 'Beef',                    purines: 110, risk: 'med' },
+  { id: 'mutton',           emoji: '🐑', name: 'Mutton',                  purines: 120, risk: 'med' },
+  // Pork — grouped, lean first
+  { id: 'lean_pork',        emoji: '🥩', name: 'Lean Pork (Lean Cuts)',   purines: 75,  risk: 'med' },
+  { id: 'pork_mince',       emoji: '🥩', name: 'Minced Pork',             purines: 90,  risk: 'med' },
+  { id: 'pork_belly',       emoji: '🥓', name: 'Pork Belly (Sam Chang)',  purines: 95,  risk: 'med' },
+  { id: 'pork_ribs',        emoji: '🍖', name: 'Pork Ribs (Pai Gwut)',    purines: 100, risk: 'med' },
+  { id: 'char_siu',         emoji: '🍖', name: 'Char Siu (BBQ Pork)',     purines: 90,  risk: 'med' },
+  { id: 'luncheon_meat',    emoji: '🥫', name: 'Luncheon Meat',           purines: 85,  risk: 'med' },
+  // Seafood (fresh, moderate)
+  { id: 'fresh_prawns',     emoji: '🍤', name: 'Fresh Prawns',            purines: 90,  risk: 'med' },
+  { id: 'crab',             emoji: '🦀', name: 'Crab',                    purines: 95,  risk: 'med' },
+  { id: 'crayfish',         emoji: '🦞', name: 'Crayfish / Lobster',      purines: 110, risk: 'med' },
+  { id: 'salmon',           emoji: '🐟', name: 'Salmon',                  purines: 85,  risk: 'med' },
+  { id: 'cod',              emoji: '🐟', name: 'Cod Fish',                purines: 85,  risk: 'med' },
+  { id: 'grouper',          emoji: '🐡', name: 'Grouper (Garoupa)',        purines: 90,  risk: 'med' },
+  { id: 'red_snapper',      emoji: '🐟', name: 'Red Snapper (Ang Cho)',   purines: 90,  risk: 'med' },
+  { id: 'pomfret',          emoji: '🐠', name: 'Pomfret',                 purines: 85,  risk: 'med' },
+  { id: 'seabass',          emoji: '🐟', name: 'Seabass (Siakap)',        purines: 80,  risk: 'med' },
+  // Tofu & plant proteins
+  { id: 'tau_kwa',          emoji: '🟨', name: 'Tau Kwa (Firm Tofu)',     purines: 65,  risk: 'med' },
+  { id: 'tau_pok',          emoji: '🟡', name: 'Tau Pok (Fried Tofu Puff)', purines: 70, risk: 'med' },
+  { id: 'yong_tau_foo',     emoji: '🍢', name: 'Yong Tau Foo (Stuffed)', purines: 75,  risk: 'med' },
+  { id: 'tempeh',           emoji: '🟫', name: 'Tempeh',                  purines: 60,  risk: 'med' },
+  { id: 'lentils',          emoji: '🫘', name: 'Lentils / Dal',           purines: 70,  risk: 'med' },
+  { id: 'peanut',           emoji: '🥜', name: 'Peanuts',                 purines: 60,  risk: 'med' },
+  // Vegetables (moderate)
+  { id: 'kangkong',         emoji: '🌿', name: 'Kangkong',                purines: 55,  risk: 'med' },
+  { id: 'spinach_bayam',    emoji: '🥬', name: 'Bayam (Spinach)',         purines: 50,  risk: 'med' },
+  { id: 'asparagus',        emoji: '🌿', name: 'Asparagus',               purines: 70,  risk: 'med' },
+  { id: 'beansprout',       emoji: '🌱', name: 'Bean Sprouts',            purines: 55,  risk: 'med' },
+  { id: 'fresh_mushroom',   emoji: '🍄', name: 'Fresh Mushroom',          purines: 55,  risk: 'med' },
+  { id: 'cauliflower',      emoji: '🥦', name: 'Cauliflower',             purines: 55,  risk: 'med' },
+
+  // ══════════════════════════════════════════════
+  // LOW PURINE — 52 items
+  // Mix: tofu, eggs, dairy, grains, safe veg, local fruits,
+  //      anti-inflammatory / gut-friendly / beneficial extras
+  // ══════════════════════════════════════════════
+
+  // Tofu & soy (soft/low-purine types)
+  { id: 'tau_huay',         emoji: '⬜', name: 'Tau Huay (Soft Tofu)',    purines: 20,  risk: 'low' },
+  { id: 'silken_tofu',      emoji: '🤍', name: 'Silken Tofu',             purines: 18,  risk: 'low' },
+  { id: 'soy_milk',         emoji: '🥛', name: 'Soy Milk',                purines: 15,  risk: 'low' },
+  // Eggs & dairy
+  { id: 'egg',              emoji: '🥚', name: 'Eggs',                    purines: 5,   risk: 'low' },
+  { id: 'milk',             emoji: '🥛', name: 'Milk',                    purines: 5,   risk: 'low' },
+  { id: 'yoghurt',          emoji: '🍦', name: 'Yoghurt (Plain)',         purines: 5,   risk: 'low' },
+  { id: 'cheese',           emoji: '🧀', name: 'Cheese',                  purines: 5,   risk: 'low' },
+  // Grains & staples
+  { id: 'rice',             emoji: '🍚', name: 'Rice',                    purines: 10,  risk: 'low' },
+  { id: 'porridge',         emoji: '🥣', name: 'Porridge / Congee',       purines: 8,   risk: 'low' },
+  { id: 'bread',            emoji: '🍞', name: 'Bread / Roti',            purines: 8,   risk: 'low' },
+  { id: 'noodles',          emoji: '🍜', name: 'Yellow Mee',              purines: 10,  risk: 'low' },
+  { id: 'beehoon',          emoji: '🍝', name: 'Bee Hoon',                purines: 8,   risk: 'low' },
+  { id: 'kway_teow',        emoji: '🍛', name: 'Kway Teow',               purines: 10,  risk: 'low' },
+  { id: 'oats',             emoji: '🥣', name: 'Oats',                    purines: 12,  risk: 'low' },
+  { id: 'sweet_potato',     emoji: '🍠', name: 'Sweet Potato',            purines: 5,   risk: 'low' },
+  { id: 'potato',           emoji: '🥔', name: 'Potato',                  purines: 5,   risk: 'low' },
+  { id: 'yam',              emoji: '🟣', name: 'Yam (Orbi)',              purines: 8,   risk: 'low' },
+  { id: 'corn',             emoji: '🌽', name: 'Corn',                    purines: 10,  risk: 'low' },
+  // Safe vegetables
+  { id: 'kailan',           emoji: '🥦', name: 'Kai Lan',                 purines: 12,  risk: 'low' },
+  { id: 'choy_sum',         emoji: '🥬', name: 'Choy Sum',                purines: 12,  risk: 'low' },
+  { id: 'cabbage',          emoji: '🥬', name: 'Cabbage',                 purines: 10,  risk: 'low' },
+  { id: 'carrot',           emoji: '🥕', name: 'Carrot',                  purines: 8,   risk: 'low' },
+  { id: 'cucumber',         emoji: '🥒', name: 'Cucumber',                purines: 6,   risk: 'low' },
+  { id: 'tomato',           emoji: '🍅', name: 'Tomato',                  purines: 6,   risk: 'low' },
+  { id: 'ladyfinger',       emoji: '🟢', name: "Lady's Finger (Okra)",    purines: 10,  risk: 'low' },
+  { id: 'brinjal',          emoji: '🍆', name: 'Brinjal (Eggplant)',      purines: 8,   risk: 'low' },
+  { id: 'long_beans',       emoji: '🟩', name: 'Long Beans',              purines: 12,  risk: 'low' },
+  { id: 'bitter_gourd',     emoji: '🟩', name: 'Bitter Gourd (Peria)',    purines: 10,  risk: 'low' },
+  { id: 'winter_melon',     emoji: '⬜', name: 'Winter Melon (Tung Kwa)', purines: 5,   risk: 'low' },
+  { id: 'lotus_root',       emoji: '🌸', name: 'Lotus Root',              purines: 10,  risk: 'low' },
+  { id: 'daikon',           emoji: '⬜', name: 'White Radish (Chai Poh)', purines: 5,   risk: 'low' },
+  { id: 'celery',           emoji: '🌿', name: 'Celery',                  purines: -8,  risk: 'low' },
+  { id: 'onion_garlic',     emoji: '🧅', name: 'Onion / Garlic',          purines: 6,   risk: 'low' },
+  { id: 'ginger',           emoji: '🫚', name: 'Ginger',                  purines: -5,  risk: 'low' },
+  { id: 'turmeric',         emoji: '🟡', name: 'Turmeric (Kunyit)',       purines: -8,  risk: 'low' },
+  // Gout-reducing vegetables (added)
+  { id: 'capsicum',         emoji: '🫑', name: 'Capsicum (Bell Pepper)',  purines: -5,  risk: 'low' },
+  { id: 'pumpkin',          emoji: '🎃', name: 'Pumpkin (Labu)',          purines: 5,   risk: 'low' },
+  { id: 'zucchini',         emoji: '🥒', name: 'Zucchini / Courgette',   purines: 5,   risk: 'low' },
+  { id: 'kale',             emoji: '🥬', name: 'Kale / Xiao Bai Cai',    purines: -5,  risk: 'low' },
+  // Local fruits
+  { id: 'banana',           emoji: '🍌', name: 'Banana',                  purines: 5,   risk: 'low' },
+  { id: 'papaya',           emoji: '🍈', name: 'Papaya',                  purines: 5,   risk: 'low' },
+  { id: 'watermelon',       emoji: '🍉', name: 'Watermelon',              purines: 4,   risk: 'low' },
+  { id: 'mango',            emoji: '🥭', name: 'Mango',                   purines: 5,   risk: 'low' },
+  { id: 'pineapple',        emoji: '🍍', name: 'Pineapple',               purines: 5,   risk: 'low' },
+  { id: 'guava',            emoji: '🍐', name: 'Guava',                   purines: 5,   risk: 'low' },
+  { id: 'dragonfruit',      emoji: '🐲', name: 'Dragon Fruit',            purines: 4,   risk: 'low' },
+  { id: 'rambutan',         emoji: '🔴', name: 'Rambutan',                purines: 4,   risk: 'low' },
+  { id: 'starfruit',        emoji: '⭐', name: 'Starfruit (Belimbing)',   purines: 4,   risk: 'low' },
+  { id: 'durian',           emoji: '🌵', name: 'Durian (small amt)',      purines: 10,  risk: 'low' },
+  { id: 'cherries',         emoji: '🍒', name: 'Cherries',                purines: -15, risk: 'low' },
+  { id: 'lemon_lime',       emoji: '🍋', name: 'Lemon / Lime',            purines: -5,  risk: 'low' },
+  // Beneficial / anti-inflammatory extras
+  { id: 'water',            emoji: '💧', name: 'Water 2L+',               purines: -20, risk: 'low' },
+  { id: 'barley_water',     emoji: '🫙', name: 'Barley Water',            purines: -8,  risk: 'low' },
+  { id: 'coffee',           emoji: '☕', name: 'Kopi (Coffee)',            purines: -10, risk: 'low' },
+  { id: 'coconut_water',    emoji: '🥥', name: 'Coconut Water',           purines: 4,   risk: 'low' },
+  { id: 'kimchi',           emoji: '🌶️', name: 'Kimchi (small amt)',      purines: -5,  risk: 'low' },
+];
+
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const today = new Date().getDay();
+const todayIdx = today === 0 ? 6 : today - 1;
+let logs = JSON.parse(localStorage.getItem('gout_logs_sg3') || 'null') || {};
+let activeDay = todayIdx;
+
+function save() { localStorage.setItem('gout_logs_sg3', JSON.stringify(logs)); }
+function getDayLog(d) { return logs[d] || []; }
+
+function addFood(foodId) {
+  if (!logs[activeDay]) logs[activeDay] = [];
+  const existing = logs[activeDay].find(x => x.id === foodId);
+  if (existing) existing.qty++;
+  else logs[activeDay].push({ id: foodId, qty: 1 });
+  save(); render();
+  if (navigator.vibrate) navigator.vibrate(30);
+}
+
+function removeFood(dayIdx, foodId) {
+  if (!logs[dayIdx]) return;
+  logs[dayIdx] = logs[dayIdx].filter(x => x.id !== foodId);
+  save(); render();
+}
+
+function resetDay() {
+  if (confirm(`Clear all food for ${DAYS[activeDay]}?`)) {
+    logs[activeDay] = []; save(); render();
+  }
+}
+
+function calcWeekTotal() {
+  let total = 0;
+  for (let d = 0; d < 7; d++) {
+    (logs[d] || []).forEach(entry => {
+      const food = FOODS.find(f => f.id === entry.id);
+      if (food) total += food.purines * entry.qty;
+    });
+  }
+  return Math.max(0, total);
+}
+
+function calcDayTotal(d) {
+  let total = 0;
+  (logs[d] || []).forEach(entry => {
+    const food = FOODS.find(f => f.id === entry.id);
+    if (food) total += food.purines * entry.qty;
+  });
+  return Math.max(0, total);
+}
+
+function getZone(total) {
+  if (total < 700) return 'green';
+  if (total < 1000) return 'orange';
+  return 'red';
+}
+
+function render() { renderDayPills(); renderStatus(); renderLog(); renderFoodGrids(); }
+
+function renderDayPills() {
+  const container = document.getElementById('dayPills');
+  container.innerHTML = '';
+  DAYS.forEach((day, i) => {
+    const pill = document.createElement('button');
+    pill.className = 'day-pill' + (i === activeDay ? ' active' : '');
+    pill.textContent = day;
+    const dt = calcDayTotal(i);
+    if (dt > 0) {
+      const dot = document.createElement('span');
+      dot.className = `dot ${getZone(dt)}`;
+      pill.appendChild(dot);
+    }
+    pill.addEventListener('click', () => { activeDay = i; render(); });
+    container.appendChild(pill);
+  });
+}
+
+function renderStatus() {
+  const week = calcWeekTotal();
+  const zone = getZone(week);
+  document.getElementById('statusBar').className = `status-bar ${zone}`;
+  document.getElementById('statusIcon').textContent = { green: '😊', orange: '😐', red: '😰' }[zone];
+  document.getElementById('statusTitle').textContent = { green: 'All Clear!', orange: 'Watch Out', red: 'High Risk!' }[zone];
+  document.getElementById('statusMsg').textContent = {
+    green: 'Purine intake is low this week. Keep it up!',
+    orange: 'Getting high. Cut back on meat & seafood.',
+    red: 'Very high! Rest, drink water, avoid triggers.'
+  }[zone];
+  document.getElementById('totalNum').textContent = week;
+  const fill = document.getElementById('progressFill');
+  fill.style.width = Math.min(100, (week / 1000) * 100) + '%';
+  fill.className = `progress-fill ${zone}`;
+}
+
+function renderLog() {
+  const dayLog = getDayLog(activeDay);
+  document.getElementById('logTitle').textContent = activeDay === todayIdx ? "Today's Log" : `${DAYS[activeDay]}'s Log`;
+  const list = document.getElementById('logList');
+  list.innerHTML = '';
+  if (dayLog.length === 0) {
+    list.innerHTML = '<div class="empty-log">Nothing logged yet — tap a food below 👇</div>';
+    return;
+  }
+  dayLog.forEach(entry => {
+    const food = FOODS.find(f => f.id === entry.id);
+    if (!food) return;
+    const item = document.createElement('div');
+    item.className = 'log-item';
+    item.innerHTML = `
+      <span class="log-emoji">${food.emoji}</span>
+      <span class="log-name">${food.name}${entry.qty > 1 ? ' ×' + entry.qty : ''}</span>
+      <span class="log-pur">${food.purines > 0 ? '+' : ''}${food.purines * entry.qty}mg</span>
+      <button class="log-remove" onclick="removeFood(${activeDay}, '${food.id}')">✕</button>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function renderFoodGrids() {
+  const dayLog = getDayLog(activeDay);
+  ['high', 'med', 'low'].forEach(risk => {
+    const gridId = { high: 'highGrid', med: 'medGrid', low: 'lowGrid' }[risk];
+    const grid = document.getElementById(gridId);
+    grid.innerHTML = '';
+    FOODS.filter(f => f.risk === risk).forEach(food => {
+      const entry = dayLog.find(x => x.id === food.id);
+      const qty = entry ? entry.qty : 0;
+      const btn = document.createElement('button');
+      btn.className = 'food-btn';
+      btn.innerHTML = `
+        <span class="emoji">${food.emoji}</span>
+        <div class="name">${food.name}</div>
+        <div class="purine-tag ${risk}">${food.purines > 0 ? food.purines + 'mg' : food.purines + 'mg ✓'}</div>
+        <div class="count-badge ${qty > 0 ? 'show' : ''}">${qty}</div>
+      `;
+      btn.addEventListener('click', () => addFood(food.id));
+      grid.appendChild(btn);
+    });
+  });
+}
+
+render();
+</script>
+</body>
+</html>
